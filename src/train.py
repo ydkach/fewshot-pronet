@@ -1,7 +1,4 @@
-"""
-Trains a ProtoNet via episodic SGD on TRAIN_CLASSES, evaluates on entirely
-held-out TEST_CLASSES.
-"""
+"""Trains a ProtoNet via episodic SGD and evaluates held-out classes."""
 import numpy as np
 
 from src.data import EpisodeSampler, load_split
@@ -12,8 +9,6 @@ K_SHOT = 5
 N_QUERY = 10
 LR = 0.05
 N_EPISODES = 500
-
-# Test classes: only 3 available (7, 8, 9), so test episodes are 3-way.
 N_WAY_TEST = 3
 
 
@@ -21,7 +16,6 @@ def train(seed: int = 0, log_every: int = 50, verbose: bool = True):
     split = load_split()
     train_sampler = EpisodeSampler(split["X_train"], split["y_train"], seed=seed)
     test_sampler = EpisodeSampler(split["X_test"], split["y_test"], seed=seed + 1)
-
     net = ProtoNet(in_dim=64, embed_dim=16, seed=seed)
 
     losses, accs = [], []
@@ -29,27 +23,22 @@ def train(seed: int = 0, log_every: int = 50, verbose: bool = True):
         episode = train_sampler.sample_episode(N_WAY_TRAIN, K_SHOT, N_QUERY)
         result = episode_forward_backward(net, episode)
         net.W -= LR * result["grad_W"]
-
         losses.append(result["loss"])
         accs.append(result["acc"])
 
-        if verbose and episode_i % log_every == 0:
-            recent_loss = np.mean(losses[-log_every:])
-            recent_acc = np.mean(accs[-log_every:])
-            print(f"episode {episode_i:4d}  loss={recent_loss:.3f}  train_acc={recent_acc:.3f}")
+        if verbose and episode_i % 25 == 0:
+            print(
+                f"debug episode={episode_i} loss={result['loss']:.3f} "
+                f"grad_max={np.max(np.abs(result['grad_W'])):.3f} "
+                f"weight_max={np.max(np.abs(net.W)):.3f}"
+            )
 
-    # Held-out evaluation on never-seen classes
     test_accs = []
     for _ in range(200):
         episode = test_sampler.sample_episode(N_WAY_TEST, K_SHOT, N_QUERY)
-        result = episode_forward_backward(net, episode)
-        test_accs.append(result["acc"])
+        test_accs.append(episode_forward_backward(net, episode)["acc"])
 
     test_acc = float(np.mean(test_accs))
-    if verbose:
-        print(f"\nHeld-out test accuracy on classes {test_sampler.classes} "
-              f"({N_WAY_TEST}-way {K_SHOT}-shot, 200 episodes): {test_acc:.3f}")
-
     return {"net": net, "test_acc": test_acc, "train_losses": losses, "train_accs": accs}
 
 
