@@ -22,6 +22,11 @@ def train(seed: int = 0, log_every: int = 50, verbose: bool = True):
     for episode_i in range(1, N_EPISODES + 1):
         episode = train_sampler.sample_episode(N_WAY_TRAIN, K_SHOT, N_QUERY)
         result = episode_forward_backward(net, episode)
+
+        if not np.isfinite(result["loss"]) or not np.all(np.isfinite(result["grad_W"])):
+            print(f"non-finite values at episode {episode_i}; stopping this run")
+            break
+
         net.W -= LR * result["grad_W"]
         losses.append(result["loss"])
         accs.append(result["acc"])
