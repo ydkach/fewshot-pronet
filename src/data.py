@@ -25,6 +25,12 @@ def _load_raw():
 def load_split():
     X, y = _load_raw()
 
+    # Normalize pixel values from [0, 16] to [0, 1]. First training run
+    # skipped this and diverged to NaN after ~200 episodes (squared
+    # distances between raw-pixel embeddings blew up and overflowed) --
+    # see git history / README "Where I got stuck" for the full story.
+    X = X / 16.0
+
     train_mask = np.isin(y, TRAIN_CLASSES)
     test_mask = np.isin(y, TEST_CLASSES)
 
